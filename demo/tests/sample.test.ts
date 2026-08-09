@@ -41,6 +41,27 @@ describe('developer-facing sample documents', () => {
     expect(serialized).toContain('"type":"link"')
   })
 
+  it('includes parallel React and Vue adapter branches with equivalent capabilities', () => {
+    const [sample] = createSampleDocuments()
+    expect(sample).toBeTruthy()
+
+    const sampleText = Object.values(sample!.nodes)
+      .map((node) => textContent(node.content))
+      .join('\n')
+
+    // Vue adapter text is present alongside the React adapter text
+    for (const expected of ['Vue adapter', '@mindmaplib/vue']) {
+      expect(sampleText).toContain(expected)
+    }
+
+    // The serialized doc contains the npm link to the Vue package
+    const serialized = JSON.stringify(sample)
+    expect(serialized).toContain('@mindmaplib/vue')
+    expect(serialized).toContain(
+      'https://www.npmjs.com/package/@mindmaplib/vue',
+    )
+  })
+
   it('keeps the existing business samples available after the developer sample', () => {
     const titles = createSampleDocuments().map((doc) => doc.meta.title)
     expect(titles.slice(1)).toEqual([

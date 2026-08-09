@@ -91,6 +91,23 @@ export function createSampleDoc(): MindmapDoc {
   })
   editor.addChild(react, { content: rich(txt('Keyboard navigation')) })
 
+  const vue = editor.addChild(rootId, {
+    content: rich(
+      bold('Vue adapter'),
+      txt(' '),
+      link(
+        '@mindmaplib/vue',
+        'https://www.npmjs.com/package/@mindmaplib/vue',
+      ),
+    ),
+  })
+  editor.addChild(vue, { content: rich(txt('Canvas')) })
+  editor.addChild(vue, { content: rich(txt('Synchronized outline')) })
+  editor.addChild(vue, {
+    content: rich(bold('Rich-text'), txt(' nodes')),
+  })
+  editor.addChild(vue, { content: rich(txt('Keyboard navigation')) })
+
   const layouts = editor.addChild(rootId, {
     content: rich(bold('Layouts')),
   })
