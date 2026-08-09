@@ -14,6 +14,7 @@ import {
   ref,
   shallowRef,
   watch,
+  nextTick,
   onBeforeUnmount,
   type PropType,
   type Ref,
@@ -91,6 +92,7 @@ export const NodeView = defineComponent({
     // target. It is destroyed when editing ends or the component unmounts.
     // This guarantees at most one Tiptap editor exists for the entire canvas.
     const tiptapEditor = shallowRef<Editor | null>(null)
+    const editingWrapperRef = ref<HTMLElement | null>(null)
     const persisted = ref(false)
 
     const persist = (): void => {
@@ -128,10 +130,24 @@ export const NodeView = defineComponent({
           })
           tiptapEditor.value = ed
           props.exitEditMode.value = persist
+          // Attach the capture-phase keydown listener on next tick (after
+          // the editing wrapper element is rendered).
+          nextTick(() => {
+            editingWrapperRef.value?.addEventListener(
+              'keydown',
+              handleEditingKeyDown,
+              true,
+            )
+          })
           ed.commands.focus('end')
         } else {
           // Exiting edit mode: if we still own an editor, persist and destroy
           if (tiptapEditor.value) {
+            editingWrapperRef.value?.removeEventListener(
+              'keydown',
+              handleEditingKeyDown,
+              true,
+            )
             persist()
             destroyEditor()
           }
@@ -145,6 +161,11 @@ export const NodeView = defineComponent({
 
     onBeforeUnmount(() => {
       if (tiptapEditor.value) {
+        editingWrapperRef.value?.removeEventListener(
+          'keydown',
+          handleEditingKeyDown,
+          true,
+        )
         persist()
         destroyEditor()
       }
@@ -153,6 +174,12 @@ export const NodeView = defineComponent({
       }
     })
 
+    // Handle Enter/Escape in the CAPTURE phase so we intercept the key BEFORE
+    // ProseMirror's own keydown listener on .ProseMirror processes it. This
+    // persists the exact pre-key Tiptap JSON instead of a post-split/hard-break
+    // document. The composition guard below prevents intercepting Enter during
+    // IME. The listener is attached via the editing wrapper ref because Vue's
+    // JSX type definitions do not include capture-phase event props.
     const handleEditingKeyDown = (e: KeyboardEvent): void => {
       const nativeEvent = e as KeyboardEvent & { isComposing?: boolean }
       if (e.key !== 'Enter' && e.key !== 'Escape') return
@@ -222,8 +249,8 @@ export const NodeView = defineComponent({
       if (props.isEditing && tiptapEditor.value) {
         content = (
           <div
+            ref={editingWrapperRef}
             class="mml-node-content mml-node-content--editing"
-            onKeydown={handleEditingKeyDown}
           >
             <EditorContent editor={tiptapEditor.value} />
           </div>

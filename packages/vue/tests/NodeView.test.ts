@@ -354,4 +354,69 @@ describe('NodeView', () => {
     expect(sel).toContain(rootId)
     wrapper.unmount()
   })
+
+  it('persists exact pre-key content when Enter is dispatched on .ProseMirror', async () => {
+    const editor = new MindmapEditor(createDoc('Enter'))
+    editor.setLayout('free-float')
+    const root = editor.getDoc().rootId
+    editor.commitPosition(root, { x: 100, y: 100 })
+    const childId = editor.addChild(root, {
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'Hello world' }],
+          },
+        ],
+      },
+    })
+    editor.commitPosition(childId, { x: 300, y: 100 })
+
+    const exitEditMode = shallowRef<(() => void) | null>(null)
+    editor.startEditing(childId)
+
+    const wrapper = mount(NodeView, {
+      props: {
+        node: editor.getDoc().nodes[childId]!,
+        editor,
+        isSelected: true,
+        isEditing: true,
+        tiptapExtensions: DEFAULT_TIPTAP_EXTENSIONS,
+        exitEditMode,
+      },
+    })
+    await wrapper.vm.$nextTick()
+
+    // Wait for the capture-phase listener to be attached via nextTick
+    await wrapper.vm.$nextTick()
+
+    const pm = wrapper.find('.ProseMirror')
+    expect(pm.exists()).toBe(true)
+
+    const contentBefore = editor.getDoc().nodes[childId]!.content
+
+    // Dispatch Enter directly on .ProseMirror — this is the element a real
+    // keypress targets. ProseMirror's own keydown listener fires in the
+    // target phase. Our capture-phase listener on the wrapper fires first.
+    pm.element.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    await wrapper.vm.$nextTick()
+
+    // Editing must have exited
+    expect(editor.getState().editingNodeId).toBeNull()
+
+    // Persisted content must match the pre-key content exactly — no
+    // paragraph split or hard-break injected by TipTap before the adapter
+    // persists.
+    const contentAfter = editor.getDoc().nodes[childId]!.content
+    expect(contentAfter).toEqual(contentBefore)
+
+    wrapper.unmount()
+  })
 })

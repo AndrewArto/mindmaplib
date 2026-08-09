@@ -30,6 +30,11 @@ import type {
   PositionUpdate,
 } from '@mindmaplib/core'
 
+// Module-level marker for the currently active canvas element. When multiple
+// CanvasView instances are mounted, only the canvas the user last interacted
+// with or focused responds to the document-level Cmd/Ctrl+Z/Y shortcut.
+let activeCanvasEl: HTMLElement | null = null
+
 type Viewport = { x: number; y: number; zoom: number }
 
 const CULL_MARGIN = 200
@@ -47,6 +52,10 @@ type DragState = {
   finalPositions: PositionUpdate[] | null
   previewId: number | null
   activated: boolean
+  // The editor that owns this preview. Captured at drag start so unmount or
+  // an editor prop swap during the interaction cancels against the correct
+  // editor rather than a newly swapped one.
+  editor: MindmapEditor
 }
 
 type PanState = {
@@ -165,15 +174,23 @@ export const CanvasView = defineComponent({
     }
 
     const keyboard = useKeyboard(
-      props.editor,
+      () => props.editor,
       props.exitEditMode,
       props.confirmDelete,
       getFitToScreenSize,
     )
 
-    useNodeMeasures(props.editor, containerRef)
+    useNodeMeasures(() => props.editor, containerRef)
 
     // --- Global undo/redo listener ---
+    // The undo/redo keydown listener is registered on the document (it must
+    // fire even when the canvas itself is not focused), but it only acts when
+    // this canvas is the active one. The pointer/mouse/focus listeners that
+    // mark this canvas active are bound to the canvas root element — not the
+    // document — so each canvas only tracks interactions within its own DOM.
+    const markActive = () => {
+      activeCanvasEl = containerRef.value
+    }
     const handleGlobalUndo = (e: KeyboardEvent) => {
       const isMod = e.metaKey || e.ctrlKey
       if (!isMod) return
@@ -182,6 +199,8 @@ export const CanvasView = defineComponent({
       const isRedo = (key === 'z' && e.shiftKey) || key === 'y'
       if (!isUndo && !isRedo) return
       if (editingNodeIdRef.value !== null) return
+      // Only the active/interacted canvas responds.
+      if (containerRef.value !== activeCanvasEl) return
 
       const active = document.activeElement as HTMLElement | null
       if (active) {
@@ -200,12 +219,32 @@ export const CanvasView = defineComponent({
 
     onMounted(() => {
       document.addEventListener('keydown', handleGlobalUndo)
+      // Track the active canvas via capture-phase listeners on the canvas root
+      // element (not document) so clicking a non-focusable node also makes this
+      // canvas the undo target, and so each canvas only tracks its own
+      // interactions. We use focusin (bubbles) rather than focus (does not) so
+      // any focus transfer into the canvas subtree is detected.
+      const el = containerRef.value
+      if (el) {
+        el.addEventListener('pointerdown', markActive, true)
+        el.addEventListener('mousedown', markActive, true)
+        el.addEventListener('focusin', markActive, true)
+      }
       if (props.editor.getState().editingNodeId === null) {
         containerRef.value?.focus()
       }
     })
     onBeforeUnmount(() => {
       document.removeEventListener('keydown', handleGlobalUndo)
+      const el = containerRef.value
+      if (el) {
+        el.removeEventListener('pointerdown', markActive, true)
+        el.removeEventListener('mousedown', markActive, true)
+        el.removeEventListener('focusin', markActive, true)
+      }
+      if (activeCanvasEl === containerRef.value) {
+        activeCanvasEl = null
+      }
     })
 
     const doSuppressViewportAdjustment = () => {
@@ -229,7 +268,7 @@ export const CanvasView = defineComponent({
       const drag = dragState.value
       try {
         if (drag?.previewId !== null && drag?.previewId !== undefined) {
-          props.editor.cancelPositionPreview(drag.previewId)
+          drag.editor.cancelPositionPreview(drag.previewId)
         }
       } finally {
         marqueeState.value = null
@@ -246,19 +285,17 @@ export const CanvasView = defineComponent({
       window.removeEventListener('blur', cancelInteraction)
       removeGlobalListeners()
       const drag = dragState.value
+      // Unmount during an active drag preview cancels (restores positions)
+      // rather than committing — per spec, blur/unmount cancels an uncommitted
+      // preview with no version/undo entry. Cancel against the editor that
+      // owns the preview (captured at drag start) so an editor prop swap during
+      // the interaction does not cancel against the wrong editor.
       try {
-        if (drag?.activated && drag.finalPositions) {
-          props.editor.commitPositions(
-            drag.finalPositions,
-            drag.previewId ?? undefined,
-          )
-        } else if (drag?.previewId !== null && drag?.previewId !== undefined) {
-          props.editor.cancelPositionPreview(drag.previewId)
+        if (drag?.previewId !== null && drag?.previewId !== undefined) {
+          drag.editor.cancelPositionPreview(drag.previewId)
         }
       } catch {
-        if (drag?.previewId !== null && drag?.previewId !== undefined) {
-          props.editor.cancelPositionPreview(drag.previewId)
-        }
+        // ignore — preview may already be gone
       } finally {
         if (viewportSuppressionTimer !== null) {
           clearTimeout(viewportSuppressionTimer)
@@ -349,7 +386,7 @@ export const CanvasView = defineComponent({
           }),
         )
         try {
-          interaction.previewId = props.editor.setPositionsDirect(
+          interaction.previewId = interaction.editor.setPositionsDirect(
             updates,
             interaction.previewId ?? undefined,
           )
@@ -382,14 +419,14 @@ export const CanvasView = defineComponent({
         }
         if (drag?.activated && drag.finalPositions) {
           doSuppressViewportAdjustment()
-          props.editor.commitPositions(
+          drag.editor.commitPositions(
             drag.finalPositions,
             drag.previewId ?? undefined,
           )
         }
       } catch {
         if (drag?.previewId !== null && drag?.previewId !== undefined) {
-          props.editor.cancelPositionPreview(drag.previewId)
+          drag.editor.cancelPositionPreview(drag.previewId)
         }
       } finally {
         marqueeState.value = null
@@ -445,6 +482,7 @@ export const CanvasView = defineComponent({
             finalPositions: null,
             previewId: null,
             activated: false,
+            editor: props.editor,
           }
           document.addEventListener('mousemove', handleDragMove)
           document.addEventListener('mouseup', handleDragEnd)
@@ -517,6 +555,21 @@ export const CanvasView = defineComponent({
         zoom: newZoom,
       })
     }
+
+    // --- Cancel active interactions on editor prop replacement ---
+    // When the editor prop is swapped mid-interaction (e.g. via setProps),
+    // the preview was created on the old editor. Cancel it against the old
+    // editor so positions are restored, rather than committing later into the
+    // now-hidden old editor or leaking a stale preview.
+    watch(
+      () => props.editor,
+      (newEditor, oldEditor) => {
+        if (oldEditor === newEditor) return
+        if (dragState.value || marqueeState.value || panState.value) {
+          cancelInteraction()
+        }
+      },
+    )
 
     // --- Computed: edges, visible nodes, selected set ---
     const edges = computed(() => {

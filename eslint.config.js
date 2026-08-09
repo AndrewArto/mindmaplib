@@ -194,7 +194,7 @@ export default tseslint.config(
           message: 'Published Vue code cannot depend on React or demo code.',
         },
         {
-          regex: '^(?:\\\\.\\\\.?/)+.*(?:packages/)?(?:core|react|demo)(?:/|$)',
+          regex: '^(?:\\.\\.?/)+.*(?:packages/)?(?:core|react|demo)(?:/|$)',
           message:
             'Vue cannot reach into Core, React internals, or demo implementation files.',
         },
