@@ -1740,7 +1740,7 @@ export function App(): React.ReactElement {
                   : frameworkConfig.exampleShowLabel
               }
               aria-expanded={showExample}
-              aria-controls="react-example-panel"
+              aria-controls="framework-example-panel"
               onClick={() => setShowExample((value) => !value)}
             >
               {showExample
@@ -1765,7 +1765,11 @@ export function App(): React.ReactElement {
         </div>
 
         {showExample && (
-          <pre id="react-example-panel" className="react-example" tabIndex={0}>
+          <pre
+            id="framework-example-panel"
+            className="framework-example"
+            tabIndex={0}
+          >
             <code>{frameworkConfig.exampleSource}</code>
           </pre>
         )}

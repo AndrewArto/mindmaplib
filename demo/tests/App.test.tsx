@@ -271,13 +271,13 @@ describe('App developer introduction', () => {
     const toggle = getButton(host, 'View React example')
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(host.querySelector('#react-example-panel')).toBeNull()
+    expect(host.querySelector('#framework-example-panel')).toBeNull()
 
     await act(async () => toggle.click())
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(toggle.getAttribute('aria-label')).toBe('Hide React example')
-    const example = host.querySelector('#react-example-panel')
+    const example = host.querySelector('#framework-example-panel')
     expect(example).toBeTruthy()
     expect(example?.textContent).toContain("import { useState } from 'react'")
     expect(example?.textContent).toContain(

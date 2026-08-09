@@ -187,7 +187,7 @@ describe('MML-B-0013 Slice A2 — framework-dependent developer panel', () => {
     expect(
       getButton(host, 'Hide React example').getAttribute('aria-expanded'),
     ).toBe('true')
-    const reactPanel = host.querySelector('#react-example-panel')
+    const reactPanel = host.querySelector('#framework-example-panel')
     expect(reactPanel?.textContent).toContain(
       "import { Mindmap } from '@mindmaplib/react'",
     )
@@ -200,7 +200,7 @@ describe('MML-B-0013 Slice A2 — framework-dependent developer panel', () => {
     expect(
       getButton(host, 'Hide Vue example').getAttribute('aria-expanded'),
     ).toBe('true')
-    const vuePanel = host.querySelector('#react-example-panel')
+    const vuePanel = host.querySelector('#framework-example-panel')
     expect(vuePanel?.textContent).toContain(
       "import { Mindmap } from '@mindmaplib/vue'",
     )
