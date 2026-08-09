@@ -247,7 +247,9 @@ test('framework tabs switch heading, command, package link, and example atomical
 
   // Switch back to React - example stays open with React source.
   await reactTab.click()
-  await expect(page).toHaveURL(/(?!framework=vue)/)
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('framework'))
+    .toBe('react')
   await expect(
     page.getByRole('button', { name: 'Hide React example' }),
   ).toHaveAttribute('aria-expanded', 'true')
@@ -282,6 +284,12 @@ test('framework tabs and canvas remain visible without horizontal overflow at de
   const unexpectedConsole = captureUnexpectedConsole(page)
   await mockD1(page)
   await page.goto('/')
+
+  await expect(page.locator('.developer-heading-row')).toHaveCSS(
+    'display',
+    'flex',
+  )
+  await expect(page.locator('.framework-tabs')).toHaveCSS('display', 'flex')
 
   for (const viewport of [
     { width: 1280, height: 720 },
