@@ -228,6 +228,10 @@ check(
   demo.dependencies?.['@mindmaplib/react'] === 'workspace:*',
   'Demo must consume @mindmaplib/react through its workspace package export',
 )
+check(
+  demo.dependencies?.['@mindmaplib/vue'] === 'workspace:*',
+  'Demo must consume @mindmaplib/vue through its workspace package export',
+)
 
 validatePublishedManifest(core, ['.'])
 validatePublishedManifest(react, ['.', './styles.css'])

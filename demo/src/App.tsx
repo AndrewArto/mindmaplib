@@ -28,28 +28,20 @@ import {
 import { D1Store, exportDocumentJson } from './d1store'
 import { consumeGlobalShortcut, isUndoRedoShortcut } from './keyboardGuards'
 import { getResponsiveOutlineWidth } from './responsive'
+import {
+  type Framework,
+  FRAMEWORKS,
+  getFrameworkConfig,
+  getFrameworkFromUrl,
+  setFrameworkInUrl,
+} from './framework'
+import { VueMindmapHost } from './VueMindmapHost'
 
 type ThemeName = 'triplea' | 'triplea-dark'
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'conflict'
 
 const layouts: LayoutMode[] = ['tree-horizontal', 'tree-vertical', 'radial']
-
-const INSTALL_COMMAND = 'npm install @mindmaplib/core @mindmaplib/react'
-const REACT_EXAMPLE = `import { useState } from 'react'
-import { createDoc, MindmapEditor } from '@mindmaplib/core'
-import { Mindmap } from '@mindmaplib/react'
-import '@mindmaplib/react/styles.css'
-
-export default function App() {
-  const [editor] = useState(() => new MindmapEditor(createDoc('My mind map')))
-
-  return (
-    <div style={{ height: '600px' }}>
-      <Mindmap editor={editor} />
-    </div>
-  )
-}`
 
 type CopyStatus = 'idle' | 'success' | 'error'
 
@@ -378,13 +370,16 @@ export function App(): React.ReactElement {
   const [theme, setTheme] = useState<ThemeName>('triplea')
   const [showOutline, setShowOutline] = useState(true)
   const [showShortcuts, setShowShortcuts] = useState(false)
-  const [showReactExample, setShowReactExample] = useState(false)
+  const [showExample, setShowExample] = useState(false)
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle')
   const [viewportWidth, setViewportWidth] = useState(getInitialViewportWidth)
   const [layout, setLayout] = useState<LayoutMode>('tree-horizontal')
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [editorRevision, setEditorRevision] = useState(0)
+  const [framework, setFramework] = useState<Framework>(getFrameworkFromUrl)
+  const frameworkConfig = getFrameworkConfig(framework)
+  const frameworkTabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [initializationPending, setInitializationPending] = useState(true)
   const [editorInteractionLocked, setEditorInteractionLocked] = useState(false)
   const editorInteractionLockedRef = useRef(false)
@@ -426,6 +421,10 @@ export function App(): React.ReactElement {
   editorRef.current = editor
   const activeSessionIdRef = useRef(activeSessionId)
   activeSessionIdRef.current = activeSessionId
+  // Stable indirection so the editor subscription (bound once per editor,
+  // declared before scheduleSave) always invokes the latest save scheduling
+  // logic without re-subscribing on every debounce/queue dependency change.
+  const scheduleSaveRef = useRef<() => void>(() => {})
   const currentDoc = editor.getDoc()
 
   const documentReplacementIsAllowed = useCallback(() => {
@@ -1104,18 +1103,26 @@ export function App(): React.ReactElement {
     let lastEditingNodeId = editor.getState().editingNodeId
 
     const unsubscribe = editor.subscribe((state) => {
+      const documentChanged =
+        state.doc.id !== lastDocId || state.doc.version !== lastVersion
       const selectionChanged =
         state.doc.id !== lastDocId ||
         state.selectedNodeId !== lastSelectedNodeId
       const appStateChanged =
         selectionChanged ||
-        state.doc.version !== lastVersion ||
+        documentChanged ||
         state.editingNodeId !== lastEditingNodeId
 
       if (!appStateChanged) return
 
       if (selectionChanged) {
         rememberFocusedNode(state.doc.id, state.selectedNodeId)
+      }
+      // A document transaction (id or version change) is the authoritative
+      // D1 autosave trigger for every adapter. Selection, viewport, layout,
+      // and editing-mode-only updates never reach here as a save.
+      if (documentChanged) {
+        scheduleSaveRef.current()
       }
       lastDocId = state.doc.id
       lastVersion = state.doc.version
@@ -1131,6 +1138,64 @@ export function App(): React.ReactElement {
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [])
+
+  const frameworkRef = useRef(framework)
+  frameworkRef.current = framework
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextFramework = getFrameworkFromUrl()
+      if (frameworkRef.current === nextFramework) return
+      setFramework(nextFramework)
+      setCopyStatus('idle')
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const selectFramework = useCallback((next: Framework) => {
+    if (frameworkRef.current === next) return
+    setFrameworkInUrl(next)
+    setFramework(next)
+    setCopyStatus('idle')
+  }, [])
+
+  const keyboardActivatedTabRef = useRef<Framework | null>(null)
+
+  const handleFrameworkTabKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      const currentIndex = FRAMEWORKS.indexOf(framework)
+      let nextIndex: number | null = null
+      switch (event.key) {
+        case 'ArrowRight':
+          nextIndex = (currentIndex + 1) % FRAMEWORKS.length
+          break
+        case 'ArrowLeft':
+          nextIndex = (currentIndex - 1 + FRAMEWORKS.length) % FRAMEWORKS.length
+          break
+        case 'Home':
+          nextIndex = 0
+          break
+        case 'End':
+          nextIndex = FRAMEWORKS.length - 1
+          break
+        default:
+          return
+      }
+      event.preventDefault()
+      const nextFramework = FRAMEWORKS[nextIndex]!
+      keyboardActivatedTabRef.current = nextFramework
+      if (nextFramework !== framework) selectFramework(nextFramework)
+    },
+    [framework, selectFramework],
+  )
+
+  useEffect(() => {
+    if (keyboardActivatedTabRef.current === null) return
+    const targetIndex = FRAMEWORKS.indexOf(keyboardActivatedTabRef.current)
+    frameworkTabRefs.current[targetIndex]?.focus()
+    keyboardActivatedTabRef.current = null
+  }, [framework])
 
   const openShortcuts = useCallback(() => {
     previousFocus.current =
@@ -1214,6 +1279,7 @@ export function App(): React.ReactElement {
     nextSaveOperationGeneration,
     refreshSessions,
   ])
+  scheduleSaveRef.current = scheduleSave
 
   const focusMindmapAfterToolbarAction = useCallback(() => {
     queueMindmapFocus(mapHostRef.current, editor)
@@ -1557,12 +1623,12 @@ export function App(): React.ReactElement {
       return
     }
     try {
-      await navigator.clipboard.writeText(INSTALL_COMMAND)
+      await navigator.clipboard.writeText(frameworkConfig.installCommand)
       setCopyStatus('success')
     } catch {
       setCopyStatus('error')
     }
-  }, [])
+  }, [frameworkConfig])
 
   return (
     <div
@@ -1598,15 +1664,41 @@ export function App(): React.ReactElement {
       </header>
 
       <section className="developer-panel" aria-labelledby="developer-heading">
-        <div className="developer-copy">
-          <p className="developer-kicker">One tree. Two editing surfaces.</p>
-          <h1 id="developer-heading">
-            Embeddable rich-text mind maps for React
-          </h1>
-          <p className="developer-summary">
-            Canvas and keyboard-first outline edit the same structured document.
-            You own persistence. MIT licensed.
-          </p>
+        <div className="developer-heading-row">
+          <div className="developer-copy">
+            <p className="developer-kicker">One tree. Two editing surfaces.</p>
+            <h1 id="developer-heading">{frameworkConfig.heading}</h1>
+            <p className="developer-summary">
+              Canvas and keyboard-first outline edit the same structured
+              document. You own persistence. MIT licensed.
+            </p>
+          </div>
+
+          <div className="framework-tabs" role="tablist" aria-label="Framework">
+            {FRAMEWORKS.map((fw, index) => {
+              const label = fw === 'vue' ? 'Vue 3' : 'React'
+              const selected = framework === fw
+              return (
+                <button
+                  key={fw}
+                  ref={(el) => {
+                    frameworkTabRefs.current[index] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`framework-tab-${fw}`}
+                  aria-selected={selected}
+                  aria-controls="map-tabpanel"
+                  tabIndex={selected ? 0 : -1}
+                  className={`framework-tab ${selected ? 'active' : ''}`}
+                  onClick={() => selectFramework(fw)}
+                  onKeyDown={handleFrameworkTabKeyDown}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div className="developer-tools">
@@ -1619,11 +1711,11 @@ export function App(): React.ReactElement {
               View on GitHub
             </a>
             <a
-              href="https://www.npmjs.com/package/@mindmaplib/react"
+              href={frameworkConfig.packageUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
-              View React package
+              {frameworkConfig.packageLinkLabel}
             </a>
             <a
               href="https://www.npmjs.com/package/@mindmaplib/core"
@@ -1635,7 +1727,7 @@ export function App(): React.ReactElement {
           </nav>
 
           <div className="developer-install">
-            <code>{INSTALL_COMMAND}</code>
+            <code>{frameworkConfig.installCommand}</code>
             <button
               type="button"
               className="btn btn-secondary"
@@ -1648,13 +1740,17 @@ export function App(): React.ReactElement {
               type="button"
               className="btn btn-ghost developer-example-toggle"
               aria-label={
-                showReactExample ? 'Hide React example' : 'View React example'
+                showExample
+                  ? frameworkConfig.exampleHideLabel
+                  : frameworkConfig.exampleShowLabel
               }
-              aria-expanded={showReactExample}
-              aria-controls="react-example-panel"
-              onClick={() => setShowReactExample((value) => !value)}
+              aria-expanded={showExample}
+              aria-controls="framework-example-panel"
+              onClick={() => setShowExample((value) => !value)}
             >
-              {showReactExample ? 'Hide React example' : 'View React example'}
+              {showExample
+                ? frameworkConfig.exampleHideLabel
+                : frameworkConfig.exampleShowLabel}
             </button>
           </div>
 
@@ -1673,9 +1769,13 @@ export function App(): React.ReactElement {
           </div>
         </div>
 
-        {showReactExample && (
-          <pre id="react-example-panel" className="react-example" tabIndex={0}>
-            <code>{REACT_EXAMPLE}</code>
+        {showExample && (
+          <pre
+            id="framework-example-panel"
+            className="framework-example"
+            tabIndex={0}
+          >
+            <code>{frameworkConfig.exampleSource}</code>
           </pre>
         )}
       </section>
@@ -1777,7 +1877,13 @@ export function App(): React.ReactElement {
           </div>
         </aside>
 
-        <section className="map-card" aria-label="Mindmap editor">
+        <section
+          className="map-card"
+          aria-label="Mindmap editor"
+          role="tabpanel"
+          id="map-tabpanel"
+          aria-labelledby={`framework-tab-${framework}`}
+        >
           <div className="map-toolbar">
             <div className="map-title-block">
               <strong>{currentDoc.meta.title}</strong>
@@ -1912,19 +2018,28 @@ export function App(): React.ReactElement {
           {errorMessage && <div className="error-banner">{errorMessage}</div>}
 
           <div ref={mapHostRef} className="map-host">
-            <Mindmap
-              key={currentDoc.id}
-              editor={editor}
-              showOutline={showOutline}
-              layoutMode={layout}
-              outlineWidth={outlineWidth}
-              gridType="dots"
-              className="demo-mindmap"
-              onChange={scheduleSave}
-              onSelectionChange={(nodeId) =>
-                rememberFocusedNode(currentDoc.id, nodeId)
-              }
-            />
+            {framework === 'vue' ? (
+              <VueMindmapHost
+                editor={editor}
+                showOutline={showOutline}
+                layoutMode={layout}
+                outlineWidth={outlineWidth}
+                className="demo-mindmap"
+              />
+            ) : (
+              <Mindmap
+                key={currentDoc.id}
+                editor={editor}
+                showOutline={showOutline}
+                layoutMode={layout}
+                outlineWidth={outlineWidth}
+                gridType="dots"
+                className="demo-mindmap"
+                onSelectionChange={(nodeId) =>
+                  rememberFocusedNode(currentDoc.id, nodeId)
+                }
+              />
+            )}
           </div>
         </section>
       </main>

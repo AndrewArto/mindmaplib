@@ -57,12 +57,18 @@ importers:
       '@mindmaplib/react':
         specifier: workspace:*
         version: link:../packages/react
+      '@mindmaplib/vue':
+        specifier: workspace:*
+        version: link:../packages/vue
       react:
         specifier: ^19.0.0
         version: 19.2.7
       react-dom:
         specifier: ^19.0.0
         version: 19.2.7(react@19.2.7)
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.41(typescript@5.9.3)
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20260710.1
@@ -5903,6 +5909,16 @@ snapshots:
       - msw
 
   vue-component-type-helpers@3.3.9: {}
+
+  vue@3.5.41(typescript@5.9.3):
+    dependencies:
+      '@vue/compiler-dom': 3.5.41
+      '@vue/compiler-sfc': 3.5.41
+      '@vue/runtime-dom': 3.5.41
+      '@vue/server-renderer': 3.5.41
+      '@vue/shared': 3.5.41
+    optionalDependencies:
+      typescript: 5.9.3
 
   vue@3.5.41(typescript@6.0.3):
     dependencies:

@@ -271,13 +271,13 @@ describe('App developer introduction', () => {
     const toggle = getButton(host, 'View React example')
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(host.querySelector('#react-example-panel')).toBeNull()
+    expect(host.querySelector('#framework-example-panel')).toBeNull()
 
     await act(async () => toggle.click())
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(toggle.getAttribute('aria-label')).toBe('Hide React example')
-    const example = host.querySelector('#react-example-panel')
+    const example = host.querySelector('#framework-example-panel')
     expect(example).toBeTruthy()
     expect(example?.textContent).toContain("import { useState } from 'react'")
     expect(example?.textContent).toContain(
@@ -1235,7 +1235,7 @@ describe('App D1 fallback behavior', () => {
     expect(active?.textContent).toContain('Measured existing session')
   })
 
-  it('keeps a successfully created map active when the follow-up list refresh fails', async () => {
+  it('preserves a framework=vue query across a real create-session flow that survives a failed list refresh', async () => {
     const createdDoc = createDoc('Untitled mindmap')
     const fetchMock = vi.mocked(fetch)
     let resolveInitialList: (() => void) | null = null
@@ -1286,6 +1286,9 @@ describe('App D1 fallback behavior', () => {
       },
     )
 
+    // Set framework=vue before render so the real create flow exercises
+    // setSessionUrl preserving an active framework query.
+    window.history.replaceState({}, '', '/?framework=vue')
     const host = await renderApp()
     await waitForExpectation(() => expect(resolveInitialList).toBeTruthy())
     await act(async () => {
@@ -1293,9 +1296,10 @@ describe('App D1 fallback behavior', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 75))
     })
 
-    expect(new URL(window.location.href).searchParams.get('id')).toBe(
-      createdDoc.id,
-    )
+    const url = new URL(window.location.href)
+    expect(url.searchParams.get('id')).toBe(createdDoc.id)
+    // setSessionUrl must preserve the active framework query.
+    expect(url.searchParams.get('framework')).toBe('vue')
     expect(host.textContent).toContain('Saved to D1')
     expect(host.textContent).not.toContain('Save failed')
   })

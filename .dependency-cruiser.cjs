@@ -128,7 +128,7 @@ module.exports = {
         'demo may consume library packages only through their declared package exports',
       severity: 'error',
       from: { path: '^demo/' },
-      to: { path: '^packages/(core|react)/(src|tests)/' },
+      to: { path: '^packages/(core|react|vue)/(src|tests)/' },
     },
     {
       name: 'demo-imports-library-physical-path',
@@ -137,7 +137,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^demo/' },
       to: {
-        path: '^packages/(core|react)/',
+        path: '^packages/(core|react|vue)/',
         dependencyTypes: ['local', 'localmodule'],
       },
     },
@@ -203,7 +203,7 @@ module.exports = {
       from: { path: '^demo/' },
       to: {
         path: '^@mindmaplib/',
-        pathNot: '^@mindmaplib/react/styles\\.css$',
+        pathNot: '^@mindmaplib/(react|vue)/styles\\.css$',
         couldNotResolve: true,
       },
     },
