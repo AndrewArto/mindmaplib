@@ -171,24 +171,6 @@ describe('MML-B-0013 Slice A1 — framework tabs', () => {
     expect(getTab(host, 'React').getAttribute('aria-selected')).toBe('true')
   })
 
-  it('preserves the framework query when setSessionUrl updates the session id', async () => {
-    // The existing setSessionUrl helper builds from window.location.href and
-    // only touches the id param, so framework must survive.
-    window.history.replaceState({}, '', '/?framework=vue&id=old-session')
-    const host = await renderApp()
-    // Vue should be active from the URL
-    expect(getTab(host, 'Vue 3').getAttribute('aria-selected')).toBe('true')
-
-    // Simulate a session URL update preserving framework
-    const url = new URL(window.location.href)
-    url.searchParams.set('id', 'new-session')
-    window.history.replaceState({}, '', url)
-
-    const params = new URLSearchParams(window.location.search)
-    expect(params.get('framework')).toBe('vue')
-    expect(params.get('id')).toBe('new-session')
-  })
-
   it('updates framework on popstate without reloading', async () => {
     window.history.replaceState({}, '', '/')
     const host = await renderApp()

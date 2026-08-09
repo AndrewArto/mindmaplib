@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  type Framework,
   getFrameworkFromUrl,
   setFrameworkInUrl,
   FRAMEWORKS,
@@ -89,8 +88,8 @@ describe('setFrameworkInUrl', () => {
     setFrameworkInUrl('react')
 
     expect(pushStateSpy).toHaveBeenCalledTimes(1)
-    expect(window.location.search).toContain('framework=react')
-    expect(window.location.search).not.toContain('framework=vue')
+    const params = new URLSearchParams(window.location.search)
+    expect(params.getAll('framework')).toEqual(['react'])
   })
 })
 
@@ -101,15 +100,5 @@ describe('FRAMEWORKS constant', () => {
 
   it('has react as the first entry (default)', () => {
     expect(FRAMEWORKS[0]).toBe('react')
-  })
-})
-
-describe('popstate handling', () => {
-  it('is covered by framework.ts exports that App.tsx wires for popstate', () => {
-    // This is an indirect contract: the module exports getFrameworkFromUrl
-    // and setFrameworkInUrl so that App.tsx can bind a popstate listener
-    // that reads getFrameworkFromUrl on each navigation.
-    const fw: Framework = getFrameworkFromUrl()
-    expect(fw === 'react' || fw === 'vue').toBe(true)
   })
 })

@@ -6,6 +6,7 @@ import {
   MindmapEditor,
   type MindmapEditor as MindmapEditorType,
 } from '@mindmaplib/core'
+import { nextTick } from 'vue'
 import { VueMindmapHost } from '../src/VueMindmapHost'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -93,20 +94,30 @@ describe('VueMindmapHost', () => {
       outlineWidth: 280,
     })
 
-    // Add a child node
+    // Capture the container identity before the editor mutation.
+    const containerBefore = host.querySelector('.mml-container')
+    expect(containerBefore).toBeTruthy()
+
+    // Add a child node — the editor subscription drives the Vue re-render.
     act(() => {
       editor.addChild(editor.getDoc().rootId, {
         content: { type: 'doc', content: [{ type: 'paragraph' }] },
       })
     })
 
+    // Flush the Vue scheduler deterministically inside React act instead of
+    // relying on an arbitrary timer.
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 50))
+      await nextTick()
     })
 
-    // The canvas should reflect the new node
+    // The canvas should reflect the new node.
     const nodeElements = host.querySelectorAll('[data-node-id]')
     expect(nodeElements.length).toBeGreaterThanOrEqual(2)
+
+    // The same container element must remain — proving no remount occurred.
+    const containerAfter = host.querySelector('.mml-container')
+    expect(containerAfter).toBe(containerBefore)
   })
 
   it('unmounts cleanly leaving no Vue app or DOM nodes behind', async () => {
