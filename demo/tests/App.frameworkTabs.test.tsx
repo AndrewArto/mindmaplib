@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode, act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { createDoc, MindmapEditor } from '@mindmaplib/core'
 import { App } from '../src/App'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -291,7 +290,11 @@ describe('MML-B-0013 Slice A1 — framework tabs', () => {
     const editorEl = host.querySelector('.demo-mindmap')
     expect(editorEl).toBeTruthy()
 
-    const beforeVersionAttr = host.getAttribute('data-editor-revision')
+    // data-editor-revision lives on .demo-shell and bumps on every editor
+    // state change. A no-edit switch must leave it untouched.
+    const shell = host.querySelector('.demo-shell') as HTMLElement | null
+    expect(shell).toBeTruthy()
+    const revisionBefore = shell!.getAttribute('data-editor-revision')
 
     await act(async () => {
       getTab(host, 'Vue 3').click()
@@ -305,6 +308,9 @@ describe('MML-B-0013 Slice A1 — framework tabs', () => {
       '.map-title-block strong',
     )?.textContent
     expect(titleAfter).toBe(titleBefore)
+    // No transaction, so the editor revision must be identical.
+    const revisionAfter = shell!.getAttribute('data-editor-revision')
+    expect(revisionAfter).toBe(revisionBefore)
   })
 
   it('uses correct tablist/tab/tabpanel semantics and roving tabIndex', async () => {

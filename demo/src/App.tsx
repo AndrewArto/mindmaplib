@@ -421,6 +421,10 @@ export function App(): React.ReactElement {
   editorRef.current = editor
   const activeSessionIdRef = useRef(activeSessionId)
   activeSessionIdRef.current = activeSessionId
+  // Stable indirection so the editor subscription (bound once per editor,
+  // declared before scheduleSave) always invokes the latest save scheduling
+  // logic without re-subscribing on every debounce/queue dependency change.
+  const scheduleSaveRef = useRef<() => void>(() => {})
   const currentDoc = editor.getDoc()
 
   const documentReplacementIsAllowed = useCallback(() => {
@@ -1099,18 +1103,26 @@ export function App(): React.ReactElement {
     let lastEditingNodeId = editor.getState().editingNodeId
 
     const unsubscribe = editor.subscribe((state) => {
+      const documentChanged =
+        state.doc.id !== lastDocId || state.doc.version !== lastVersion
       const selectionChanged =
         state.doc.id !== lastDocId ||
         state.selectedNodeId !== lastSelectedNodeId
       const appStateChanged =
         selectionChanged ||
-        state.doc.version !== lastVersion ||
+        documentChanged ||
         state.editingNodeId !== lastEditingNodeId
 
       if (!appStateChanged) return
 
       if (selectionChanged) {
         rememberFocusedNode(state.doc.id, state.selectedNodeId)
+      }
+      // A document transaction (id or version change) is the authoritative
+      // D1 autosave trigger for every adapter. Selection, viewport, layout,
+      // and editing-mode-only updates never reach here as a save.
+      if (documentChanged) {
+        scheduleSaveRef.current()
       }
       lastDocId = state.doc.id
       lastVersion = state.doc.version
@@ -1262,6 +1274,7 @@ export function App(): React.ReactElement {
     nextSaveOperationGeneration,
     refreshSessions,
   ])
+  scheduleSaveRef.current = scheduleSave
 
   const focusMindmapAfterToolbarAction = useCallback(() => {
     queueMindmapFocus(mapHostRef.current, editor)
@@ -2013,7 +2026,6 @@ export function App(): React.ReactElement {
                 outlineWidth={outlineWidth}
                 gridType="dots"
                 className="demo-mindmap"
-                onChange={scheduleSave}
                 onSelectionChange={(nodeId) =>
                   rememberFocusedNode(currentDoc.id, nodeId)
                 }
