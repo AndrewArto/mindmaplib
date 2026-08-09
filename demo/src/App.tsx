@@ -31,6 +31,7 @@ import { getResponsiveOutlineWidth } from './responsive'
 import {
   type Framework,
   FRAMEWORKS,
+  getFrameworkConfig,
   getFrameworkFromUrl,
   setFrameworkInUrl,
 } from './framework'
@@ -41,22 +42,6 @@ type ThemeName = 'triplea' | 'triplea-dark'
 type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'conflict'
 
 const layouts: LayoutMode[] = ['tree-horizontal', 'tree-vertical', 'radial']
-
-const INSTALL_COMMAND = 'npm install @mindmaplib/core @mindmaplib/react'
-const REACT_EXAMPLE = `import { useState } from 'react'
-import { createDoc, MindmapEditor } from '@mindmaplib/core'
-import { Mindmap } from '@mindmaplib/react'
-import '@mindmaplib/react/styles.css'
-
-export default function App() {
-  const [editor] = useState(() => new MindmapEditor(createDoc('My mind map')))
-
-  return (
-    <div style={{ height: '600px' }}>
-      <Mindmap editor={editor} />
-    </div>
-  )
-}`
 
 type CopyStatus = 'idle' | 'success' | 'error'
 
@@ -385,7 +370,7 @@ export function App(): React.ReactElement {
   const [theme, setTheme] = useState<ThemeName>('triplea')
   const [showOutline, setShowOutline] = useState(true)
   const [showShortcuts, setShowShortcuts] = useState(false)
-  const [showReactExample, setShowReactExample] = useState(false)
+  const [showExample, setShowExample] = useState(false)
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle')
   const [viewportWidth, setViewportWidth] = useState(getInitialViewportWidth)
   const [layout, setLayout] = useState<LayoutMode>('tree-horizontal')
@@ -393,6 +378,7 @@ export function App(): React.ReactElement {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [editorRevision, setEditorRevision] = useState(0)
   const [framework, setFramework] = useState<Framework>(getFrameworkFromUrl)
+  const frameworkConfig = getFrameworkConfig(framework)
   const frameworkTabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [initializationPending, setInitializationPending] = useState(true)
   const [editorInteractionLocked, setEditorInteractionLocked] = useState(false)
@@ -1154,6 +1140,7 @@ export function App(): React.ReactElement {
     if (frameworkRef.current === next) return
     setFrameworkInUrl(next)
     setFramework(next)
+    setCopyStatus('idle')
   }, [])
 
   const keyboardActivatedTabRef = useRef<Framework | null>(null)
@@ -1618,12 +1605,12 @@ export function App(): React.ReactElement {
       return
     }
     try {
-      await navigator.clipboard.writeText(INSTALL_COMMAND)
+      await navigator.clipboard.writeText(frameworkConfig.installCommand)
       setCopyStatus('success')
     } catch {
       setCopyStatus('error')
     }
-  }, [])
+  }, [frameworkConfig])
 
   return (
     <div
@@ -1659,41 +1646,41 @@ export function App(): React.ReactElement {
       </header>
 
       <section className="developer-panel" aria-labelledby="developer-heading">
-        <div className="developer-copy">
-          <p className="developer-kicker">One tree. Two editing surfaces.</p>
-          <h1 id="developer-heading">
-            Embeddable rich-text mind maps for React
-          </h1>
-          <p className="developer-summary">
-            Canvas and keyboard-first outline edit the same structured document.
-            You own persistence. MIT licensed.
-          </p>
-        </div>
+        <div className="developer-heading-row">
+          <div className="developer-copy">
+            <p className="developer-kicker">One tree. Two editing surfaces.</p>
+            <h1 id="developer-heading">{frameworkConfig.heading}</h1>
+            <p className="developer-summary">
+              Canvas and keyboard-first outline edit the same structured
+              document. You own persistence. MIT licensed.
+            </p>
+          </div>
 
-        <div className="framework-tabs" role="tablist" aria-label="Framework">
-          {FRAMEWORKS.map((fw, index) => {
-            const label = fw === 'vue' ? 'Vue 3' : 'React'
-            const selected = framework === fw
-            return (
-              <button
-                key={fw}
-                ref={(el) => {
-                  frameworkTabRefs.current[index] = el
-                }}
-                type="button"
-                role="tab"
-                id={`framework-tab-${fw}`}
-                aria-selected={selected}
-                aria-controls="map-tabpanel"
-                tabIndex={selected ? 0 : -1}
-                className={`framework-tab ${selected ? 'active' : ''}`}
-                onClick={() => selectFramework(fw)}
-                onKeyDown={handleFrameworkTabKeyDown}
-              >
-                {label}
-              </button>
-            )
-          })}
+          <div className="framework-tabs" role="tablist" aria-label="Framework">
+            {FRAMEWORKS.map((fw, index) => {
+              const label = fw === 'vue' ? 'Vue 3' : 'React'
+              const selected = framework === fw
+              return (
+                <button
+                  key={fw}
+                  ref={(el) => {
+                    frameworkTabRefs.current[index] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`framework-tab-${fw}`}
+                  aria-selected={selected}
+                  aria-controls="map-tabpanel"
+                  tabIndex={selected ? 0 : -1}
+                  className={`framework-tab ${selected ? 'active' : ''}`}
+                  onClick={() => selectFramework(fw)}
+                  onKeyDown={handleFrameworkTabKeyDown}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div className="developer-tools">
@@ -1706,11 +1693,11 @@ export function App(): React.ReactElement {
               View on GitHub
             </a>
             <a
-              href="https://www.npmjs.com/package/@mindmaplib/react"
+              href={frameworkConfig.packageUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
-              View React package
+              {frameworkConfig.packageLinkLabel}
             </a>
             <a
               href="https://www.npmjs.com/package/@mindmaplib/core"
@@ -1722,7 +1709,7 @@ export function App(): React.ReactElement {
           </nav>
 
           <div className="developer-install">
-            <code>{INSTALL_COMMAND}</code>
+            <code>{frameworkConfig.installCommand}</code>
             <button
               type="button"
               className="btn btn-secondary"
@@ -1735,13 +1722,17 @@ export function App(): React.ReactElement {
               type="button"
               className="btn btn-ghost developer-example-toggle"
               aria-label={
-                showReactExample ? 'Hide React example' : 'View React example'
+                showExample
+                  ? frameworkConfig.exampleHideLabel
+                  : frameworkConfig.exampleShowLabel
               }
-              aria-expanded={showReactExample}
+              aria-expanded={showExample}
               aria-controls="react-example-panel"
-              onClick={() => setShowReactExample((value) => !value)}
+              onClick={() => setShowExample((value) => !value)}
             >
-              {showReactExample ? 'Hide React example' : 'View React example'}
+              {showExample
+                ? frameworkConfig.exampleHideLabel
+                : frameworkConfig.exampleShowLabel}
             </button>
           </div>
 
@@ -1760,9 +1751,9 @@ export function App(): React.ReactElement {
           </div>
         </div>
 
-        {showReactExample && (
+        {showExample && (
           <pre id="react-example-panel" className="react-example" tabIndex={0}>
-            <code>{REACT_EXAMPLE}</code>
+            <code>{frameworkConfig.exampleSource}</code>
           </pre>
         )}
       </section>
