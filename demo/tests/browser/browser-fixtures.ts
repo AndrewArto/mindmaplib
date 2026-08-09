@@ -180,13 +180,27 @@ function parseSerializedDoc(value: unknown): BrowserDemoDoc | null {
   }
 }
 
+/**
+ * Controller exposing the in-memory D1 fixture state to tests. The store and
+ * counters live in Node (route handlers run here), so tests read them directly
+ * from this object — no page round-trip required. Existing callers of mockD1
+ * may ignore the returned controller; it is opt-in.
+ */
+export interface MockD1Controller {
+  /** Number of successful (status 200) PUT requests observed so far. */
+  successfulPutCount: () => number
+  /** Deep clone of the currently stored document for `id`, or null. */
+  getStoredDoc: (id: string) => BrowserDemoDoc | null
+}
+
 export async function mockD1(
   page: Page,
   documents: BrowserDemoDoc[] = browserDocs,
-): Promise<void> {
+): Promise<MockD1Controller> {
   const store = new Map(
     documents.map((doc) => [doc.id, cloneDoc(doc)] as const),
   )
+  let successfulPuts = 0
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
@@ -296,6 +310,7 @@ export async function mockD1(
         return
       }
       store.set(id, cloneDoc(doc))
+      successfulPuts += 1
       await route.fulfill(
         json({
           saved: true,
@@ -318,4 +333,12 @@ export async function mockD1(
 
     await route.fulfill(json({ error: 'method not allowed' }, 405))
   })
+
+  return {
+    successfulPutCount: () => successfulPuts,
+    getStoredDoc: (id: string) => {
+      const doc = store.get(id)
+      return doc ? cloneDoc(doc) : null
+    },
+  }
 }
