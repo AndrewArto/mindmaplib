@@ -8,7 +8,7 @@
 // not yet mounted), we call editor.stopEditing() as a fallback to unblock all
 // keyboard shortcuts.
 
-import { type ShallowRef } from 'vue'
+import { type MaybeRefOrGetter, type ShallowRef, toValue } from 'vue'
 import type {
   LayoutMode,
   MindmapDoc,
@@ -82,12 +82,13 @@ function navigateVisibleNode(
  *   for Cmd/Ctrl+0 fit-to-screen.
  */
 export function useKeyboard(
-  editor: MindmapEditor,
+  editorRef: MaybeRefOrGetter<MindmapEditor>,
   exitEditMode: ShallowRef<(() => void) | null>,
   confirmDelete?: (node: MindmapNode) => Promise<boolean> | boolean,
   getFitToScreenSize?: () => { width: number; height: number } | undefined,
 ): KeyboardHandlers {
   const onKeyDown = (e: KeyboardEvent): void => {
+    const editor = toValue(editorRef)
     const state = editor.getState()
 
     // Suspended during text editing — TipTap handles keyboard.
