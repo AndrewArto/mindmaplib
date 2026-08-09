@@ -18,7 +18,7 @@ type PackageManifest = {
   files?: string[]
 }
 
-function readManifest(packageName: 'core' | 'react'): PackageManifest {
+function readManifest(packageName: 'core' | 'react' | 'vue'): PackageManifest {
   return JSON.parse(
     readFileSync(
       resolve(repoRoot, `packages/${packageName}/package.json`),
@@ -28,7 +28,7 @@ function readManifest(packageName: 'core' | 'react'): PackageManifest {
 }
 
 describe('npm publication metadata', () => {
-  for (const packageName of ['core', 'react'] as const) {
+  for (const packageName of ['core', 'react', 'vue'] as const) {
     it(`${packageName} identifies its source, support, and public registry access`, () => {
       const manifest = readManifest(packageName)
 
@@ -73,6 +73,20 @@ describe('npm publication metadata', () => {
       '^0.1.0',
     )
   })
+})
+
+it('preserves the Vue stylesheet as a package side effect', () => {
+  expect(readManifest('vue').sideEffects).toEqual(['./dist/styles.css'])
+})
+
+it('publishes the Vue adapter against a compatible core range', () => {
+  expect(readManifest('vue').peerDependencies?.['@mindmaplib/core']).toBe(
+    '^0.1.0',
+  )
+})
+
+it('requires Vue 3.5+ as a peer dependency', () => {
+  expect(readManifest('vue').peerDependencies?.['vue']).toBe('^3.5.0')
 })
 
 describe('post-initial-release changesets', () => {

@@ -52,6 +52,77 @@ module.exports = {
       },
     },
     {
+      name: 'vue-reaches-into-react',
+      comment: 'packages/vue must not import anything from packages/react',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: { path: '^packages/react/' },
+    },
+    {
+      name: 'vue-reaches-into-demo',
+      comment: 'packages/vue must not import anything from demo/',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: { path: '^demo/' },
+    },
+    {
+      name: 'vue-imports-core-source',
+      comment:
+        'packages/vue may consume @mindmaplib/core only through its package exports',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: { path: '^packages/core/(src|tests)/' },
+    },
+    {
+      name: 'vue-imports-core-physical-path',
+      comment:
+        'packages/vue must not use physical relative paths into the Core package',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: {
+        path: '^packages/core/',
+        dependencyTypes: ['local', 'localmodule'],
+      },
+    },
+    {
+      name: 'vue-imports-react-physical-path',
+      comment:
+        'packages/vue must not use physical relative paths into the React package',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: {
+        path: '^packages/react/',
+        dependencyTypes: ['local', 'localmodule'],
+      },
+    },
+    {
+      name: 'vue-local-import-escapes-package',
+      comment: 'Vue local imports must remain inside packages/vue',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: {
+        pathNot: '^packages/vue/',
+        dependencyTypes: ['local', 'localmodule'],
+      },
+    },
+    {
+      name: 'vue-transitively-reaches-demo',
+      comment: 'Vue must never transitively reach Demo',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: { path: '^demo/', reachable: true },
+    },
+    {
+      name: 'vue-no-react-runtime',
+      comment:
+        'packages/vue must not depend on react or react-dom (Vue adapter)',
+      severity: 'error',
+      from: { path: '^packages/vue/' },
+      to: {
+        path: 'node_modules/.*(^|/)(react|react-dom)(/|$)',
+      },
+    },
+    {
       name: 'demo-imports-library-source',
       comment:
         'demo may consume library packages only through their declared package exports',
@@ -118,7 +189,7 @@ module.exports = {
       name: 'no-unresolved-library-mindmaplib-imports',
       comment: 'Published packages may use only resolvable @mindmaplib imports',
       severity: 'error',
-      from: { path: '^packages/(core|react)/' },
+      from: { path: '^packages/(core|react|vue)/' },
       to: {
         path: '^@mindmaplib/',
         couldNotResolve: true,

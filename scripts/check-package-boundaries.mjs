@@ -117,6 +117,7 @@ const walkFiles = async (directory, ignoredDirectories) => {
 
 const core = await readJson('packages/core/package.json')
 const react = await readJson('packages/react/package.json')
+const vue = await readJson('packages/vue/package.json')
 const demo = await readJson('demo/package.json')
 
 const forbiddenCoreDependencies = dependencyEntries(core).filter(
@@ -170,6 +171,54 @@ check(
   '@mindmaplib/react must use the Core workspace package during development',
 )
 
+// --- Vue boundary checks ---
+const forbiddenVueDependencies = dependencyEntries(vue).filter(
+  ({ name, spec }) =>
+    name === '@mindmaplib/react' ||
+    name === '@mindmaplib/demo' ||
+    /^npm:@mindmaplib\/(?:react|demo)@/.test(spec) ||
+    (localLayerAlias.test(spec) && /(?:react|demo)(?:\/|$)/.test(spec)),
+)
+check(
+  forbiddenVueDependencies.length === 0,
+  '@mindmaplib/vue must not depend on @mindmaplib/react or @mindmaplib/demo',
+)
+const vueRuntimeCoreDependencies = dependencyEntries(vue, [
+  'dependencies',
+  'optionalDependencies',
+]).filter(
+  ({ name, spec }) =>
+    name === '@mindmaplib/core' ||
+    /^npm:@mindmaplib\/core@/.test(spec) ||
+    (localLayerAlias.test(spec) && /core(?:\/|$)/.test(spec)) ||
+    /^workspace:@mindmaplib\/core@/.test(spec),
+)
+check(
+  vueRuntimeCoreDependencies.length === 0,
+  '@mindmaplib/vue must keep Core in peerDependencies, not runtime dependencies',
+)
+const vueCorePeerRange = vue.peerDependencies?.['@mindmaplib/core']
+check(
+  typeof vueCorePeerRange === 'string' &&
+    /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(vueCorePeerRange),
+  '@mindmaplib/vue must declare @mindmaplib/core as a caret semver peer dependency',
+)
+check(
+  vue.devDependencies?.['@mindmaplib/core'] === 'workspace:*',
+  '@mindmaplib/vue must use the Core workspace package during development',
+)
+check(
+  vue.peerDependencies?.['vue'] === '^3.5.0',
+  '@mindmaplib/vue must require Vue 3.5+ as a peer dependency',
+)
+const vueReactDeps = dependencyEntries(vue).filter(
+  ({ name }) => name === 'react' || name === 'react-dom',
+)
+check(
+  vueReactDeps.length === 0,
+  '@mindmaplib/vue must not depend on React or ReactDOM',
+)
+
 check(demo.private === true, '@mindmaplib/demo must remain private')
 check(
   demo.dependencies?.['@mindmaplib/core'] === 'workspace:*',
@@ -182,9 +231,14 @@ check(
 
 validatePublishedManifest(core, ['.'])
 validatePublishedManifest(react, ['.', './styles.css'])
+validatePublishedManifest(vue, ['.', './styles.css'])
 check(
   react.exports?.['./styles.css'] === './dist/styles.css',
   '@mindmaplib/react styles.css must map to ./dist/styles.css',
+)
+check(
+  vue.exports?.['./styles.css'] === './dist/styles.css',
+  '@mindmaplib/vue styles.css must map to ./dist/styles.css',
 )
 
 const coreTsconfigPath = path.join(root, 'packages/core/tsconfig.json')
@@ -306,6 +360,7 @@ const moduleResolutionConfigs = [
   'tsconfig.base.json',
   'packages/core/tsconfig.json',
   'packages/react/tsconfig.json',
+  'packages/vue/tsconfig.json',
   'demo/tsconfig.json',
   'demo/tsconfig.tests.json',
 ]
@@ -352,6 +407,14 @@ const buildConfigContracts = [
   {
     file: 'packages/react/vitest.config.ts',
     forbiddenRoots: ['packages/core', 'demo'],
+  },
+  {
+    file: 'packages/vue/tsup.config.ts',
+    forbiddenRoots: ['packages/core', 'packages/react', 'demo'],
+  },
+  {
+    file: 'packages/vue/vitest.config.ts',
+    forbiddenRoots: ['packages/core', 'packages/react', 'demo'],
   },
   {
     file: 'demo/vite.config.ts',

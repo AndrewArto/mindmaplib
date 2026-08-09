@@ -13,19 +13,19 @@ graph toolkits that leave you rebuilding pan/zoom/edit/outline from scratch.
 mindmaplib fills the gap: a library that gives you a complete mindmap editor
 with a canvas with spatial layout, synchronized outline panel, rich-text nodes,
 full keyboard navigation, and a storage interface you control. Drop it into
-your React app, plug in your database, ship.
+your React or Vue app, plug in your database, ship.
 
 ## What you get
 
 - **Canvas view**: pan, zoom, Shift-drag marquee selection, atomic multi-node
-  drag, draw edges, inline rich-text
-  editing. SVG edges + HTML content layer. Single viewport transform.
+  drag, draw edges, inline rich-text editing. SVG edges + HTML content layer.
+  Single viewport transform.
 - **Outline view**: hierarchical indented list, synced to the same document.
   Collapse/expand, drag-and-drop reparenting, click-to-focus in canvas.
 - **Rich text in nodes**: TipTap v3 (MIT) for editing. One active editor
   instance at a time. Static HTML rendering for all other nodes.
-- **Keyboard navigation**: Tab/Enter/arrows for tree building and
-  navigation. Full shortcuts table in the spec.
+- **Keyboard navigation**: Tab/Enter/arrows for tree building and navigation.
+  Full shortcuts table in the spec.
 - **Layout modes**: free-float (manual), tree horizontal, tree vertical,
   radial (via d3-hierarchy).
 - **Immutable document model**: transactional mutations, undo/redo,
@@ -34,8 +34,8 @@ your React app, plug in your database, ship.
 - **Storage-agnostic**: you own persistence. Implement the `MindmapStore`
   interface against Postgres, D1, IndexedDB, anything. In-memory default
   ships with core.
-- **Framework-agnostic core**: `@mindmaplib/core` has zero React/DOM
-  dependencies. React adapter is first-class; Vue/Svelte adapters planned.
+- **Framework-agnostic core**: `@mindmaplib/core` has zero framework or DOM
+  dependencies. React and Vue 3 adapters are first-class packages.
 
 ## Architecture
 
@@ -55,18 +55,35 @@ your React app, plug in your database, ship.
 ├── Keyboard navigation   Full keymap, suspended during text editing
 └── Sanitization          DOMPurify on all generated HTML
 
+@mindmaplib/vue           Vue 3 adapter
+├── CanvasView            SVG edges + HTML nodes, viewport transform
+├── OutlineView           Hierarchical list, two-way sync
+├── NodeView              Static HTML render + TipTap on edit
+├── Composition API       Components, composables, typed events
+└── Sanitization          DOMPurify on all generated HTML
+
 demo                      Vite playground (not published to npm)
 ```
 
 ## Install
 
+React:
+
 ```bash
 pnpm add @mindmaplib/core @mindmaplib/react
 ```
 
-React 18.3+ or 19.x required as a peer dependency.
+React 18.3+ or 19.x is required as a peer dependency.
 
-## Quick start
+Vue:
+
+```bash
+pnpm add @mindmaplib/core @mindmaplib/vue
+```
+
+Vue 3.5+ is required as a peer dependency.
+
+## React quick start
 
 ```tsx
 import { createDoc, MindmapEditor } from '@mindmaplib/core'
@@ -81,10 +98,26 @@ export default function App() {
 }
 ```
 
+## Vue quick start
+
+```vue
+<script setup lang="ts">
+import { createDoc, MindmapEditor } from '@mindmaplib/core'
+import { Mindmap } from '@mindmaplib/vue'
+import '@mindmaplib/vue/styles.css'
+
+const editor = new MindmapEditor(createDoc('My Map'))
+</script>
+
+<template>
+  <Mindmap :editor="editor" />
+</template>
+```
+
 ## Status
 
-Early public release. The TypeScript core and React adapter are available under
-the MIT license. Vue and Svelte adapters are planned.
+Early public release. The TypeScript core, React adapter, and Vue 3 adapter are
+available under the MIT license.
 
 Live demo: https://mapdemo.tripleadigital.io/
 

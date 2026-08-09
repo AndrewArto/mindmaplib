@@ -181,6 +181,27 @@ export default tseslint.config(
     },
   },
   {
+    files: ['packages/vue/**/*.{ts,tsx,js,mjs}'],
+    rules: {
+      'no-restricted-imports': restrictedImports([
+        {
+          regex: '^@mindmaplib/core/.+',
+          message:
+            'Vue must use the public @mindmaplib/core package entrypoint.',
+        },
+        {
+          regex: '^@mindmaplib/(?:react|demo)(?:/|$)',
+          message: 'Published Vue code cannot depend on React or demo code.',
+        },
+        {
+          regex: '^(?:\\\\.\\\\.?/)+.*(?:packages/)?(?:core|react|demo)(?:/|$)',
+          message:
+            'Vue cannot reach into Core, React internals, or demo implementation files.',
+        },
+      ]),
+    },
+  },
+  {
     files: ['demo/**/*.{ts,tsx,js,mjs}'],
     rules: {
       'no-restricted-imports': restrictedImports([
