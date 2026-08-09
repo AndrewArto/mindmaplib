@@ -1,6 +1,6 @@
 {
   "name": "@mindmaplib/vue",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Vue 3 adapter for mindmaplib: embeddable canvas and outline editor",
   "license": "MIT",
   "type": "module",
