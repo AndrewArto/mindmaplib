@@ -5,15 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm --filter @mindmaplib/core build && pnpm --filter @mindmaplib/react build && vite build && node build-worker.mjs",
+    "build": "pnpm --filter @mindmaplib/core build && pnpm --filter @mindmaplib/react build && pnpm --filter @mindmaplib/vue build && vite build && node build-worker.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json"
   },
   "dependencies": {
     "@mindmaplib/core": "workspace:*",
     "@mindmaplib/react": "workspace:*",
+    "@mindmaplib/vue": "workspace:*",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "vue": "^3.5.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260710.1",
