@@ -87,8 +87,10 @@ describe('framework-dependent developer content', () => {
       expect(config.exampleSource).toContain('shallowRef')
     })
 
-    it('gives the host an explicit height in the Vue example', () => {
-      expect(config.exampleSource).toMatch(/height:\s*['"]600px['"]/)
+    it('gives the host a valid explicit height in the Vue example', () => {
+      // Vue templates use plain HTML inline styles, not JS object syntax.
+      // Quoting the value as height: '600px' is invalid CSS inside style=.
+      expect(config.exampleSource).toContain('<div style="height: 600px">')
     })
   })
 

@@ -85,7 +85,7 @@ const editor = shallowRef(new MindmapEditor(createDoc('My mind map')))
 </script>
 
 <template>
-  <div style="height: '600px'">
+  <div style="height: 600px">
     <Mindmap :editor="editor" />
   </div>
 </template>`

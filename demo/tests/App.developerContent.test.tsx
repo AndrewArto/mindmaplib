@@ -176,6 +176,72 @@ describe('MML-B-0013 Slice A2 — framework-dependent developer panel', () => {
     expect(status?.textContent).toBe('')
   })
 
+  it('resets copy status on popstate-driven framework switch so stale text is not shown', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    const host = await renderApp()
+    const status = host.querySelector('[role="status"]')
+
+    // Copy on React -> success
+    await act(async () => {
+      getButton(host, 'Copy npm install command').click()
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    expect(status?.textContent).toBe('Install command copied.')
+    expect(writeText).toHaveBeenCalledWith(
+      'npm install @mindmaplib/core @mindmaplib/react',
+    )
+
+    // Browser back/forward changes the URL to vue and fires popstate
+    await act(async () => {
+      window.history.replaceState({}, '', '/?framework=vue')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    // Vue is now active
+    expect(host.querySelector('h1')?.textContent).toBe(
+      'Embeddable rich-text mind maps for Vue 3',
+    )
+    expect(getTab(host, 'Vue 3').getAttribute('aria-selected')).toBe('true')
+    // Stale copy status is cleared
+    expect(status?.textContent).toBe('')
+  })
+
+  it('keeps an open example panel open and shows Vue source on popstate framework switch', async () => {
+    const host = await renderApp()
+
+    // Open the React example
+    await act(async () => {
+      getButton(host, 'View React example').click()
+    })
+    expect(
+      getButton(host, 'Hide React example').getAttribute('aria-expanded'),
+    ).toBe('true')
+    const reactPanel = host.querySelector('#framework-example-panel')
+    expect(reactPanel?.textContent).toContain(
+      "import { Mindmap } from '@mindmaplib/react'",
+    )
+
+    // Browser back/forward changes the URL to vue and fires popstate
+    await act(async () => {
+      window.history.replaceState({}, '', '/?framework=vue')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    // Example stays open (now shows Hide Vue example) with Vue source
+    expect(
+      getButton(host, 'Hide Vue example').getAttribute('aria-expanded'),
+    ).toBe('true')
+    const vuePanel = host.querySelector('#framework-example-panel')
+    expect(vuePanel?.textContent).toContain(
+      "import { Mindmap } from '@mindmaplib/vue'",
+    )
+  })
+
   it('keeps the example disclosure open across a framework switch and shows the new source', async () => {
     const host = await renderApp()
 

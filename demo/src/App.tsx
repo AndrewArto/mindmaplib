@@ -1139,14 +1139,19 @@ export function App(): React.ReactElement {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
+  const frameworkRef = useRef(framework)
+  frameworkRef.current = framework
+
   useEffect(() => {
-    const handlePopState = () => setFramework(getFrameworkFromUrl())
+    const handlePopState = () => {
+      const nextFramework = getFrameworkFromUrl()
+      if (frameworkRef.current === nextFramework) return
+      setFramework(nextFramework)
+      setCopyStatus('idle')
+    }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
-
-  const frameworkRef = useRef(framework)
-  frameworkRef.current = framework
 
   const selectFramework = useCallback((next: Framework) => {
     if (frameworkRef.current === next) return
