@@ -95,10 +95,7 @@ export function createSampleDoc(): MindmapDoc {
     content: rich(
       bold('Vue adapter'),
       txt(' '),
-      link(
-        '@mindmaplib/vue',
-        'https://www.npmjs.com/package/@mindmaplib/vue',
-      ),
+      link('@mindmaplib/vue', 'https://www.npmjs.com/package/@mindmaplib/vue'),
     ),
   })
   editor.addChild(vue, { content: rich(txt('Canvas')) })
