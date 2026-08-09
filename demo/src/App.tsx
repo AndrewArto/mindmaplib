@@ -28,6 +28,13 @@ import {
 import { D1Store, exportDocumentJson } from './d1store'
 import { consumeGlobalShortcut, isUndoRedoShortcut } from './keyboardGuards'
 import { getResponsiveOutlineWidth } from './responsive'
+import {
+  type Framework,
+  FRAMEWORKS,
+  getFrameworkFromUrl,
+  setFrameworkInUrl,
+} from './framework'
+import { VueMindmapHost } from './VueMindmapHost'
 
 type ThemeName = 'triplea' | 'triplea-dark'
 
@@ -385,6 +392,8 @@ export function App(): React.ReactElement {
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [editorRevision, setEditorRevision] = useState(0)
+  const [framework, setFramework] = useState<Framework>(getFrameworkFromUrl)
+  const frameworkTabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [initializationPending, setInitializationPending] = useState(true)
   const [editorInteractionLocked, setEditorInteractionLocked] = useState(false)
   const editorInteractionLockedRef = useRef(false)
@@ -1132,6 +1141,58 @@ export function App(): React.ReactElement {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
+  useEffect(() => {
+    const handlePopState = () => setFramework(getFrameworkFromUrl())
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const frameworkRef = useRef(framework)
+  frameworkRef.current = framework
+
+  const selectFramework = useCallback((next: Framework) => {
+    if (frameworkRef.current === next) return
+    setFrameworkInUrl(next)
+    setFramework(next)
+  }, [])
+
+  const keyboardActivatedTabRef = useRef<Framework | null>(null)
+
+  const handleFrameworkTabKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      const currentIndex = FRAMEWORKS.indexOf(framework)
+      let nextIndex: number | null = null
+      switch (event.key) {
+        case 'ArrowRight':
+          nextIndex = (currentIndex + 1) % FRAMEWORKS.length
+          break
+        case 'ArrowLeft':
+          nextIndex = (currentIndex - 1 + FRAMEWORKS.length) % FRAMEWORKS.length
+          break
+        case 'Home':
+          nextIndex = 0
+          break
+        case 'End':
+          nextIndex = FRAMEWORKS.length - 1
+          break
+        default:
+          return
+      }
+      event.preventDefault()
+      const nextFramework = FRAMEWORKS[nextIndex]!
+      keyboardActivatedTabRef.current = nextFramework
+      if (nextFramework !== framework) selectFramework(nextFramework)
+    },
+    [framework, selectFramework],
+  )
+
+  useEffect(() => {
+    if (keyboardActivatedTabRef.current === null) return
+    const targetIndex = FRAMEWORKS.indexOf(keyboardActivatedTabRef.current)
+    frameworkTabRefs.current[targetIndex]?.focus()
+    keyboardActivatedTabRef.current = null
+  }, [framework])
+
   const openShortcuts = useCallback(() => {
     previousFocus.current =
       document.activeElement instanceof HTMLElement
@@ -1609,6 +1670,32 @@ export function App(): React.ReactElement {
           </p>
         </div>
 
+        <div className="framework-tabs" role="tablist" aria-label="Framework">
+          {FRAMEWORKS.map((fw, index) => {
+            const label = fw === 'vue' ? 'Vue 3' : 'React'
+            const selected = framework === fw
+            return (
+              <button
+                key={fw}
+                ref={(el) => {
+                  frameworkTabRefs.current[index] = el
+                }}
+                type="button"
+                role="tab"
+                id={`framework-tab-${fw}`}
+                aria-selected={selected}
+                aria-controls="map-tabpanel"
+                tabIndex={selected ? 0 : -1}
+                className={`framework-tab ${selected ? 'active' : ''}`}
+                onClick={() => selectFramework(fw)}
+                onKeyDown={handleFrameworkTabKeyDown}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+
         <div className="developer-tools">
           <nav className="developer-links" aria-label="Project links">
             <a
@@ -1777,7 +1864,13 @@ export function App(): React.ReactElement {
           </div>
         </aside>
 
-        <section className="map-card" aria-label="Mindmap editor">
+        <section
+          className="map-card"
+          aria-label="Mindmap editor"
+          role="tabpanel"
+          id="map-tabpanel"
+          aria-labelledby={`framework-tab-${framework}`}
+        >
           <div className="map-toolbar">
             <div className="map-title-block">
               <strong>{currentDoc.meta.title}</strong>
@@ -1912,19 +2005,29 @@ export function App(): React.ReactElement {
           {errorMessage && <div className="error-banner">{errorMessage}</div>}
 
           <div ref={mapHostRef} className="map-host">
-            <Mindmap
-              key={currentDoc.id}
-              editor={editor}
-              showOutline={showOutline}
-              layoutMode={layout}
-              outlineWidth={outlineWidth}
-              gridType="dots"
-              className="demo-mindmap"
-              onChange={scheduleSave}
-              onSelectionChange={(nodeId) =>
-                rememberFocusedNode(currentDoc.id, nodeId)
-              }
-            />
+            {framework === 'vue' ? (
+              <VueMindmapHost
+                editor={editor}
+                showOutline={showOutline}
+                layoutMode={layout}
+                outlineWidth={outlineWidth}
+                className="demo-mindmap"
+              />
+            ) : (
+              <Mindmap
+                key={currentDoc.id}
+                editor={editor}
+                showOutline={showOutline}
+                layoutMode={layout}
+                outlineWidth={outlineWidth}
+                gridType="dots"
+                className="demo-mindmap"
+                onChange={scheduleSave}
+                onSelectionChange={(nodeId) =>
+                  rememberFocusedNode(currentDoc.id, nodeId)
+                }
+              />
+            )}
           </div>
         </section>
       </main>
