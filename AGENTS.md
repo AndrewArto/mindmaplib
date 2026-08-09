@@ -15,7 +15,7 @@ maps inside their portals, dashboards, and products.
 
 - MIT license.
 - Framework-agnostic TypeScript core, thin adapters per framework.
-- React adapter is the first (and currently only) adapter.
+- React adapter is the first adapter; a Vue 3 adapter is also available.
 - First integration target: TripleA Digital portal (tripleadigital.io/portal).
 
 ## Repository Layout — pnpm Monorepo
@@ -26,17 +26,22 @@ maps inside their portals, dashboards, and products.
 - **`packages/react/`** — `@mindmaplib/react`. React adapter: canvas view,
   outline view, keyboard navigation, node rendering. Depends on `core`.
   Publishes to npm.
-- **`demo/`** — Vite playground. Imports both packages exactly as an external
+- **`packages/vue/`** — `@mindmaplib/vue`. Vue 3 adapter with canvas view,
+  outline view, keyboard navigation, node rendering. Depends on `core`.
+  Publishes to npm.
+- **`demo/`** — Vite playground. Imports the library packages exactly as an external
   consumer would. NOT published to npm. Serves as a live test of embeddability.
 - **`docs/`** — specifications (`specs/`), runbooks (`runbooks/`), planning
   (`planning/`), audit evidence (`audit/`).
 
 ### Boundary Rules (CI-enforced)
 
-- `packages/core/` MUST NOT import from `packages/react/` or `demo/`.
-  Violation fails CI (`pnpm check-boundaries` via dependency-cruiser).
+- `packages/core/` MUST NOT import from `packages/react/`, `packages/vue/`,
+  or `demo/`. Violation fails CI (`pnpm check-boundaries` via dependency-cruiser).
 - `packages/react/` MAY import from `packages/core/`.
-- `demo/` MAY import from both packages.
+- `packages/vue/` MAY import from `packages/core/` but must not import React,
+  `@mindmaplib/react`, or demo.
+- `demo/` MAY import from any library package.
 - If `demo/` needs something from `core` that is not in the public exports,
   the public API has a gap — fix the API, do not reach into internals.
 
@@ -95,7 +100,7 @@ Detailed architecture, data model, and API surface:
 
 - No `any` in production TypeScript sources (tests exempt).
 - `tsconfig` strict mode, always.
-- ESLint with `@typescript-eslint/recommended` + React rules. Warnings are
+- ESLint with `@typescript-eslint/recommended` + framework rules. Warnings are
   errors.
 - Prettier formatting must pass.
 - No trailing whitespace in any `*.md` (CI fails).

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import vueJsx from '@vitejs/plugin-vue-jsx'
 
 export default defineConfig({
   test: {
@@ -10,7 +11,7 @@ export default defineConfig({
         lines: 80,
       },
     },
-    // React adapter tests need jsdom; core tests work in either environment.
+    // React and Vue adapter tests need jsdom; core tests work in either environment.
     // Using projects so each package can declare its own environment.
     projects: [
       {
@@ -32,6 +33,19 @@ export default defineConfig({
               'packages/react/src/**/*.ts',
               'packages/react/src/**/*.tsx',
             ],
+          },
+        },
+      },
+      {
+        // Vue adapter tests: jsdom environment with Vue JSX transformation.
+        plugins: [vueJsx()],
+        test: {
+          name: 'vue',
+          environment: 'jsdom',
+          setupFiles: ['./packages/vue/tests/setup.ts'],
+          include: ['packages/vue/tests/**/*.test.{ts,tsx}'],
+          coverage: {
+            include: ['packages/vue/src/**/*.ts', 'packages/vue/src/**/*.tsx'],
           },
         },
       },

@@ -193,9 +193,7 @@ interface CustomNodeRendererProps {
   html: string
 }
 
-type CustomNodeRenderer = (
-  props: CustomNodeRendererProps,
-) => VNodeChild
+type CustomNodeRenderer = (props: CustomNodeRendererProps) => VNodeChild
 ```
 
 `html` must already be sanitized. The renderer controls node content only; the
