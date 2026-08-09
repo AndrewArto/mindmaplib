@@ -1,10 +1,10 @@
 # Vue Demo Parity Specification
 
-Status: draft.
+Status: accepted.
 Date: 2026-08-09.
 Owner: Andrew Arto.
 Spec-ID: MML-B-0013.
-Spec-Version: 0.1.0+backlog.0013.
+Spec-Version: 1.0.0.
 Backlog lane: backlog.
 Depends-on: MML-B-0006, MML-B-0012, MML-U-0001.
 Supersedes: none.
@@ -513,6 +513,7 @@ own tests, review, and Changeset.
 
 ## Changelog
 
+- 1.0.0: Accepted by the owner for implementation.
 - 0.1.0+backlog.0013: Initial draft for one shared-shell React/Vue demo with URL
   tabs, shared editor state, dynamic developer content, and cross-framework
   parity verification.
