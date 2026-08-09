@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@mindmaplib/react/styles.css'
+import '@mindmaplib/vue/styles.css'
 import './style.css'
 import { App } from './App'
 

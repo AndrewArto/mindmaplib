@@ -89,6 +89,19 @@ it('requires Vue 3.5+ as a peer dependency', () => {
   expect(readManifest('vue').peerDependencies?.['vue']).toBe('^3.5.0')
 })
 
+describe('demo consumes every published adapter stylesheet export', () => {
+  const demoMainPath = resolve(repoRoot, 'demo/src/main.tsx')
+  const demoMainSource = readFileSync(demoMainPath, 'utf8')
+
+  it('imports the React public stylesheet export', () => {
+    expect(demoMainSource).toContain("@mindmaplib/react/styles.css'")
+  })
+
+  it('imports the Vue public stylesheet export', () => {
+    expect(demoMainSource).toContain("@mindmaplib/vue/styles.css'")
+  })
+})
+
 describe('post-initial-release changesets', () => {
   it('versions the React adapter independently from core', () => {
     const config = JSON.parse(
@@ -101,4 +114,18 @@ describe('post-initial-release changesets', () => {
     ])
     expect(config.privatePackages?.version).toBe(false)
   })
+})
+
+it('marks the demo as private and consumes every library workspace package', () => {
+  const demo = JSON.parse(
+    readFileSync(resolve(repoRoot, 'demo/package.json'), 'utf8'),
+  ) as {
+    private?: boolean
+    dependencies?: Record<string, string>
+  }
+
+  expect(demo.private).toBe(true)
+  expect(demo.dependencies?.['@mindmaplib/core']).toBe('workspace:*')
+  expect(demo.dependencies?.['@mindmaplib/react']).toBe('workspace:*')
+  expect(demo.dependencies?.['@mindmaplib/vue']).toBe('workspace:*')
 })
