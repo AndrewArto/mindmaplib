@@ -3,9 +3,12 @@
 // idempotent unmount under StrictMode.
 
 import { useEffect, useRef } from 'react'
-import { createApp, h, reactive, shallowRef, type App as VueApp } from 'vue'
+import { createApp, h, reactive, type App as VueApp } from 'vue'
 import { Mindmap } from '@mindmaplib/vue'
 import type { LayoutMode, MindmapEditor } from '@mindmaplib/core'
+
+/** Default CSS class applied to the Vue Mindmap container. */
+const DEFAULT_CLASS_NAME = 'demo-mindmap'
 
 export interface VueMindmapHostProps {
   editor: MindmapEditor
@@ -15,7 +18,11 @@ export interface VueMindmapHostProps {
   className?: string
 }
 
-/** Reactive scalar props that flow into the Vue Mindmap component. */
+/**
+ * Reactive scalar props that flow into the Vue Mindmap component. Only these
+ * are tracked for updates; the editor is passed as a stable reference and the
+ * Vue component subscribes to it internally.
+ */
 interface ReactiveProps {
   showOutline: boolean
   layoutMode: LayoutMode | undefined
@@ -23,47 +30,41 @@ interface ReactiveProps {
   className: string
 }
 
-export function VueMindmapHost(props: VueMindmapHostProps): React.ReactElement {
+export function VueMindmapHost({
+  editor,
+  showOutline,
+  layoutMode,
+  outlineWidth,
+  className = DEFAULT_CLASS_NAME,
+}: VueMindmapHostProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
   const vueAppRef = useRef<VueApp | null>(null)
   const reactivePropsRef = useRef<ReactiveProps | null>(null)
-  const editorRef = useRef(props.editor)
-
-  const currentReactive = reactivePropsRef.current
-  if (currentReactive) {
-    currentReactive.showOutline = props.showOutline
-    currentReactive.layoutMode = props.layoutMode
-    currentReactive.outlineWidth = props.outlineWidth
-    currentReactive.className = props.className ?? 'demo-mindmap'
-  }
-  editorRef.current = props.editor
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
-    const editor = editorRef.current
-    // Only the scalar display props are reactive. The editor is passed as a
-    // stable reference; the Vue Mindmap component subscribes to it internally.
     const reactiveProps = reactive<ReactiveProps>({
-      showOutline: props.showOutline,
-      layoutMode: props.layoutMode,
-      outlineWidth: props.outlineWidth,
-      className: props.className ?? 'demo-mindmap',
+      showOutline,
+      layoutMode,
+      outlineWidth,
+      className,
     })
     reactivePropsRef.current = reactiveProps
 
-    const editorRefForRender = shallowRef(editor)
-
     const RootComponent = {
       render() {
-        return h(Mindmap as never, {
-          editor: editorRefForRender.value,
+        // Honor the public Vue Mindmap props: className is the documented
+        // container-class prop; showOutline/layoutMode/outlineWidth are the
+        // reactive display props. gridType and showGrid keep the Mindmap
+        // defaults (dots / on) and so are not forwarded.
+        return h(Mindmap, {
+          editor,
           showOutline: reactiveProps.showOutline,
           layoutMode: reactiveProps.layoutMode,
           outlineWidth: reactiveProps.outlineWidth,
-          gridType: 'dots',
-          class: reactiveProps.className,
+          className: reactiveProps.className,
         })
       },
     }
@@ -77,8 +78,21 @@ export function VueMindmapHost(props: VueMindmapHostProps): React.ReactElement {
       vueAppRef.current = null
       reactivePropsRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.editor])
+    // Re-mount only when the editor identity changes; prop updates are pushed
+    // into the reactive object in the effect below, without a full remount.
+  }, [editor])
+
+  // Push prop updates into the existing reactive object so the Vue Mindmap
+  // re-renders without remounting the Vue app (React-pure: effect, not render).
+  useEffect(() => {
+    const reactiveProps = reactivePropsRef.current
+    if (reactiveProps) {
+      reactiveProps.showOutline = showOutline
+      reactiveProps.layoutMode = layoutMode
+      reactiveProps.outlineWidth = outlineWidth
+      reactiveProps.className = className
+    }
+  }, [showOutline, layoutMode, outlineWidth, className])
 
   return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 }
